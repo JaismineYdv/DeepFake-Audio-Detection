@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Deepfake Voice Detection - UPES</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <div class="container">
+        <!-- UPES Logo at Top Center -->
+        <div class="logo-container">
+            <img src="/static/images/upes-logo.png" alt="UPES Logo" class="logo">
+        </div>
+
+        <!-- Main Title -->
+        <h1 class="title">Cipher-Aid : Deepfake Audio Detection</h1>
+        <p class="subtitle">Upload an audio file to detect if it's real or AI-generated</p>
+
+        <!-- Upload Form -->
+        <div class="upload-box">
+            <form id="uploadForm" enctype="multipart/form-data">
+                <div class="file-input-container">
+                    <label for="audioFile" class="file-label">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                            <polyline points="17 8 12 3 7 8"></polyline>
+                            <line x1="12" y1="3" x2="12" y2="15"></line>
+                        </svg>
+                        <span id="fileText">Choose Audio File</span>
+                    </label>
+                    <input type="file" id="audioFile" name="audio_file" accept=".wav,.mp3,.m4a" required>
+                </div>
+                
+                <button type="submit" class="submit-btn" id="submitBtn">
+                    <span id="btnText">Analyze Audio</span>
+                    <span id="loader" class="loader" style="display: none;"></span>
+                </button>
+            </form>
+        </div>
+
+        <!-- Result Box -->
+        <div id="resultBox" class="result-box" style="display: none;">
+            <h2 class="result-title">Analysis Result</h2>
+            <div id="resultContent" class="result-content"></div>
+        </div>
+
+        <!-- Footer -->
+        <div class="footer">
+            <p>Made by Jaismine Yadav and Lakshya Sood| Accuracy: 97%</p>
+        </div>
+    </div>
+
+    <script>
+        const form = document.getElementById('uploadForm');
+        const fileInput = document.getElementById('audioFile');
+        const fileText = document.getElementById('fileText');
+        const resultBox = document.getElementById('resultBox');
+        const resultContent = document.getElementById('resultContent');
+        const submitBtn = document.getElementById('submitBtn');
+        const btnText = document.getElementById('btnText');
+        const loader = document.getElementById('loader');
+
+        // Update file name when file is selected
+        fileInput.addEventListener('change', function() {
+            if (this.files && this.files[0]) {
+                fileText.textContent = this.files[0].name;
+            } else {
+                fileText.textContent = 'Choose Audio File';
+            }
+        });
+
+        // Handle form submission
+        form.addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const file = fileInput.files[0];
+            if (!file) {
+                showResult('Please select an audio file first.', 'error');
+                return;
+            }
+
+            // Show loading state
+            submitBtn.disabled = true;
+            btnText.style.display = 'none';
+            loader.style.display = 'inline-block';
+            resultBox.style.display = 'none';
+
+            // Create form data
+            const formData = new FormData();
+            formData.append('audio_file', file);
+
+            try {
+                // Make API request
+                const response = await fetch('/depfake', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                // Hide loading state
+                submitBtn.disabled = false;
+                btnText.style.display = 'inline';
+                loader.style.display = 'none';
+
+                // Display result
+                if (data.status === 1) {
+                    const prediction = data.Message;
+                    const resultClass = prediction === 'REAL' ? 'success' : 'warning';
+                    const emoji = prediction === 'REAL' ? '✅' : '⚠️';
+                    const message = prediction === 'REAL' 
+                        ? 'This audio appears to be GENUINE HUMAN VOICE' 
+                        : 'This audio appears to be AI-GENERATED/DEEPFAKE';
+                    
+                    showResult(`
+                        <div class="result-${resultClass}">
+                            <div class="result-emoji">${emoji}</div>
+                            <div class="result-prediction">${prediction}</div>
+                            <div class="result-message">${message}</div>
+                        </div>
+                    `, resultClass);
+                } else {
+                    showResult(`
+                        <div class="result-error">
+                            <div class="result-emoji">❌</div>
+                            <div class="result-message">Error: ${data.Message}</div>
+                        </div>
+                    `, 'error');
+                }
+            } catch (error) {
+                // Hide loading state
+                submitBtn.disabled = false;
+                btnText.style.display = 'inline';
+                loader.style.display = 'none';
+
+                showResult(`
+                    <div class="result-error">
+                        <div class="result-emoji">❌</div>
+                        <div class="result-message">Error: ${error.message}</div>
+                    </div>
+                `, 'error');
+            }
+        });
+
+        function showResult(content, type) {
+            resultContent.innerHTML = content;
+            resultBox.style.display = 'block';
+            resultBox.className = 'result-box result-' + type;
+            
+            // Smooth scroll to result
+            resultBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+    </script>
+</body>
+</html>
